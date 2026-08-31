@@ -81,10 +81,11 @@ def _run_compute_fpkm(
     raw_counts_dataset_id: str,
     species: str,
     fpkm_dataset_id: str,
-) -> None:
+) -> dict:
     """Run compute_fpkm.R and write output directly into fpkm_dataset_id's directory.
 
     Creates the FPKM dataset directory and fpkm_matrix.csv. Raises HTTPException on failure.
+    Returns a metadata dict with at least {"gene_id_type": <str>}.
     """
     raw_d = dataset_dir(raw_counts_dataset_id)
     counts_path = os.path.join(raw_d, "raw_counts.csv")
@@ -121,6 +122,14 @@ def _run_compute_fpkm(
         raise HTTPException(
             status_code=500, detail="FPKM compute script ran but produced no output"
         )
+
+    # Read gene_id_type written by the R script (for provenance badge)
+    meta: dict = {}
+    metadata_path = os.path.join(fpkm_d, "fpkm_metadata.json")
+    if os.path.exists(metadata_path):
+        with open(metadata_path) as f:
+            meta = json.load(f)
+    return meta
 
 
 def _capabilities(project: dict) -> dict:
@@ -252,13 +261,15 @@ async def create_project(
 
     # Auto-compute FPKM from raw counts when no FPKM was uploaded
     fpkm_source = None
+    gene_id_type = None
     if fpkm_dataset_id:
         fpkm_source = "uploaded"
     elif raw_counts_dataset_id and species:
         computed_fpkm_id = str(uuid.uuid4())
-        _run_compute_fpkm(raw_counts_dataset_id, species, computed_fpkm_id)
+        fpkm_meta = _run_compute_fpkm(raw_counts_dataset_id, species, computed_fpkm_id)
         fpkm_dataset_id = computed_fpkm_id
         fpkm_source = "computed"
+        gene_id_type = fpkm_meta.get("gene_id_type")
 
     project = {
         "project_id": project_id,
@@ -274,6 +285,9 @@ async def create_project(
         # species is stored for all project types (incl. FPKM-only) so
         # pathway analysis (enrichGO) can be run without raw counts.
         "species": species if species else None,
+        # Detected row-name type: "ensembl_versioned", "ensembl_unversioned",
+        # "symbol", or None (STAR-folder projects always produce Ensembl IDs).
+        "gene_id_type": gene_id_type,
         "metadata": {},
     }
     save_project(project_id, project)

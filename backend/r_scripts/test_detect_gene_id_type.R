@@ -27,18 +27,30 @@ human_u <- c("ENSG00000290825", "ENSG00000223972", "ENSG00000227232",
 expect("human unversioned", detect_gene_id_type(human_u), "ensembl_unversioned")
 
 # ── Gene symbols ──────────────────────────────────────────────────────────────
+# Includes GENCODE edge cases: underscore names (Y_RNA), digit-led (7SK, 5S_rRNA)
 symbols <- c("DDX11L2", "DDX11L1", "WASH7P", "MIR6859-1", "MIR1302-2HG",
-             "TP53", "GAPDH", "ACTB", "CDH5", "ENG")
-expect("gene symbols", detect_gene_id_type(symbols), "symbol")
+             "TP53", "GAPDH", "ACTB", "CDH5", "ENG",
+             "Y_RNA", "Metazoa_SRP", "7SK", "5S_rRNA", "5_8S_rRNA")
+expect("gene symbols (incl. underscore/digit-led)", detect_gene_id_type(symbols), "symbol")
 
 # ── Majority threshold: 95% symbols with 5% Ensembl-like ────────────────────
 # 19 symbols + 1 Ensembl → 95% symbol  →  classified as symbol
 mixed_mostly_sym <- c(rep("TP53", 19), "ENSG00000000001.1")
 expect("mostly symbols (95%)", detect_gene_id_type(mixed_mostly_sym), "symbol")
 
-# ── Below threshold: 50/50 mix → unrecognized ────────────────────────────────
+# ── GENCODE gene_name mix: symbols + unversioned Ensembl-as-name (novel genes) ─
+# featureCounts --attributeType gene_name produces this ~1:2 split in GENCODE v46
+gencode_mixed <- c(
+  rep("ENSG00000290826", 20),   # unversioned Ensembl IDs used as gene_name
+  rep("ENSG00000238009", 10),
+  rep("TP53", 30), rep("GAPDH", 20), rep("ACTB", 20)  # proper symbols
+)
+expect("GENCODE gene_name mix (1/3 Ensembl-as-name + 2/3 symbol) → symbol",
+       detect_gene_id_type(gencode_mixed), "symbol")
+
+# ── Below threshold: 50/50 mix (versioned + symbol) → unrecognized ────────────
 mixed_50 <- c(rep("TP53", 5), rep("ENSG00000000001.1", 5))
-expect("50/50 mix → unrecognized", detect_gene_id_type(mixed_50), "unrecognized")
+expect("50/50 versioned+symbol mix → unrecognized", detect_gene_id_type(mixed_50), "unrecognized")
 
 # ── All random strings → unrecognized ────────────────────────────────────────
 junk <- c("12345", "!@#$%", "123abc", "000000000", "ENSG_bad")
