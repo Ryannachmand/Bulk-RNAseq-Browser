@@ -1,5 +1,6 @@
-import io
 import pandas as pd
+
+from .utils import read_tabular
 
 
 class DetectionError(ValueError):
@@ -11,12 +12,10 @@ SYMBOL_ALIASES = {"gene", "symbol", "gene_name", "gene_symbol", "name", "genenam
 
 
 def parse_de_table(content: bytes, filename: str = "") -> pd.DataFrame:
-    sep = "\t" if filename.lower().endswith(".tsv") else ","
     try:
-        df = pd.read_csv(io.BytesIO(content), sep=sep)
-    except Exception:
-        sep = "\t" if sep == "," else ","
-        df = pd.read_csv(io.BytesIO(content), sep=sep)
+        df = read_tabular(content, filename)
+    except Exception as exc:
+        raise DetectionError(f"Could not read file: {exc}") from exc
 
     # R writes rownames as an unnamed first column; treat it as gene if present
     first_col = str(df.columns[0])

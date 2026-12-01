@@ -1,5 +1,6 @@
-import io
 import pandas as pd
+
+from .utils import read_tabular
 
 
 class FPKMParseError(ValueError):
@@ -7,7 +8,7 @@ class FPKMParseError(ValueError):
 
 
 def parse_fpkm_matrix(content: bytes, filename: str = "") -> pd.DataFrame:
-    """Parse a genes × samples FPKM matrix CSV or TSV.
+    """Parse a genes × samples FPKM matrix (CSV, TSV, or Excel).
 
     Returns a DataFrame with:
     - Index named "gene": gene symbols or IDs (first column of the file)
@@ -18,17 +19,12 @@ def parse_fpkm_matrix(content: bytes, filename: str = "") -> pd.DataFrame:
     header cell (\"\",\"sample1\",\"sample2\",...) — this is the shifted-index
     problem that breaks naive reads.
     """
-    sep = "\t" if filename.lower().endswith(".tsv") else ","
     try:
-        df = pd.read_csv(io.BytesIO(content), sep=sep)
+        df = read_tabular(content, filename)
     except pd.errors.EmptyDataError:
         raise FPKMParseError("File is empty.")
-    except Exception:
-        try:
-            sep = "\t" if sep == "," else ","
-            df = pd.read_csv(io.BytesIO(content), sep=sep)
-        except pd.errors.EmptyDataError:
-            raise FPKMParseError("File is empty.")
+    except ValueError as exc:
+        raise FPKMParseError(str(exc))
 
     if df.empty or df.shape[1] < 2:
         raise FPKMParseError(

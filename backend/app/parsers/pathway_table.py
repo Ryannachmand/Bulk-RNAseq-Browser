@@ -1,7 +1,7 @@
-import io
-
 import numpy as np
 import pandas as pd
+
+from .utils import read_tabular
 
 
 class PathwayParseError(ValueError):
@@ -13,7 +13,7 @@ _REQUIRED_LOWER = {"id", "description", "p.adjust", "count", "geneid"}
 
 
 def parse_pathway_table(content: bytes, filename: str = "") -> tuple[pd.DataFrame, dict]:
-    """Parse a clusterProfiler enrichGO / enrichKEGG results CSV.
+    """Parse a clusterProfiler enrichGO / enrichKEGG results (CSV, TSV, or Excel).
 
     Returns (df, meta) where meta["direction_available"] is True when the
     'direction' column is present and non-null.
@@ -24,12 +24,10 @@ def parse_pathway_table(content: bytes, filename: str = "") -> tuple[pd.DataFram
       neg_log10_padj_signed   = +neg_log10_padj for Upregulated,
                                 -neg_log10_padj for Downregulated
     """
-    sep = "\t" if filename.lower().endswith(".tsv") else ","
     try:
-        df = pd.read_csv(io.BytesIO(content), sep=sep)
-    except Exception:
-        sep = "\t" if sep == "," else ","
-        df = pd.read_csv(io.BytesIO(content), sep=sep)
+        df = read_tabular(content, filename)
+    except Exception as exc:
+        raise PathwayParseError(f"Could not read file: {exc}") from exc
 
     # R writes rownames as an unnamed first column
     if str(df.columns[0]).startswith("Unnamed:") or str(df.columns[0]) == "":

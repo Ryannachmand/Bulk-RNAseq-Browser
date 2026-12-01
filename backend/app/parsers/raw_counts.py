@@ -1,5 +1,6 @@
-import io
 import pandas as pd
+
+from .utils import read_tabular_index0
 
 
 class RawCountsParseError(Exception):
@@ -9,7 +10,7 @@ class RawCountsParseError(Exception):
 def parse_raw_counts_matrix(
     contents: bytes, filename: str = ""
 ) -> tuple[pd.DataFrame, pd.Series | None]:
-    """Parse a gene × sample raw counts matrix (CSV or TSV).
+    """Parse a gene × sample raw counts matrix (CSV, TSV, or Excel).
 
     First column must be Ensembl gene IDs. If a 'Length' column is present it
     is extracted and returned as a Series (index=gene_ids, name='length') for
@@ -17,9 +18,8 @@ def parse_raw_counts_matrix(
 
     Returns (counts_df, gene_lengths_or_None).
     """
-    sep = "\t" if (filename.endswith(".tsv") or b"\t" in contents[:2000]) else ","
     try:
-        df = pd.read_csv(io.BytesIO(contents), sep=sep, index_col=0)
+        df = read_tabular_index0(contents, filename)
     except Exception as e:
         raise RawCountsParseError(f"Could not parse file: {e}")
 

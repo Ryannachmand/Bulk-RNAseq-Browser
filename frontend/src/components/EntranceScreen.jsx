@@ -134,14 +134,14 @@ export default function EntranceScreen({ connected, onProjectCreated }) {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-            <FileSlot label="FPKM matrix" accept=".csv" file={fpkmFile} onFile={setFpkmFile}
-                      hint="CSV — genes as rows, samples as columns" />
-            <FileSlot label="DE results table" accept=".csv" file={deFile} onFile={setDeFile}
-                      hint="CSV — symbol, log2FoldChange, padj" />
-            <FileSlot label="Pathway results" accept=".csv" file={pathwayFile} onFile={setPathwayFile}
-                      hint="CSV — enrichment table" />
-            <FileSlot label="Raw counts matrix" accept=".csv,.tsv" file={rawCountsFile} onFile={setRawCountsFile}
-                      hint="CSV or TSV — STAR / featureCounts output" />
+            <FileSlot label="FPKM matrix" accept=".csv,.tsv,.xlsx,.xls" file={fpkmFile} onFile={setFpkmFile}
+                      hint="CSV, TSV, or Excel — genes as rows, samples as columns" />
+            <FileSlot label="DE results table" accept=".csv,.tsv,.xlsx,.xls" file={deFile} onFile={setDeFile}
+                      hint="CSV, TSV, or Excel — symbol, log2FoldChange, padj" />
+            <FileSlot label="Pathway results" accept=".csv,.tsv,.xlsx,.xls" file={pathwayFile} onFile={setPathwayFile}
+                      hint="CSV, TSV, or Excel — enrichment table" />
+            <FileSlot label="Raw counts matrix" accept=".csv,.tsv,.xlsx,.xls" file={rawCountsFile} onFile={setRawCountsFile}
+                      hint="CSV, TSV, or Excel — STAR / featureCounts output" />
 
             <div style={{
               border: `1.5px solid ${starFolderPath.trim() ? 'var(--accent)' : 'var(--ink)'}`,
