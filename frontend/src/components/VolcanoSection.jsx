@@ -98,6 +98,9 @@ export default function VolcanoSection({
     </>
   )
 
+  const isN1 = !!(rows && rows.length > 0 &&
+    rows.every(r => r.padj == null || !isFinite(r.padj)))
+
   return (
     <PanelFrame
       id="volcano"
@@ -110,7 +113,13 @@ export default function VolcanoSection({
       {loading && <p className="msg-wait">Loading DE data…</p>}
       <ErrorMsg>{error}</ErrorMsg>
 
-      {rows && view === 'interactive' && (
+      {isN1 && (
+        <p className="warn-strip" style={{ margin: '10px 0 0' }}>
+          n=1 per group — fold-change only. No p-values available.
+        </p>
+      )}
+
+      {rows && !isN1 && view === 'interactive' && (
         <VolcanoPlot
           rows={rows}
           padjCutoff={padjCutoff}
@@ -120,7 +129,7 @@ export default function VolcanoSection({
         />
       )}
 
-      {rows && view === 'r' && (
+      {rows && !isN1 && view === 'r' && (
         <RVolcanoPanel
           projectId={projectId}
           padjCutoff={padjCutoff}

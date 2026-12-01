@@ -85,6 +85,39 @@ cont_vec[ref_idx]  <- -1
 cont_mat <- matrix(cont_vec, ncol = 1,
                    dimnames = list(colnames(design), "contrast"))
 
+# ── Guard: saturated model (n=1 per condition) → fold-change-only fallback ───
+residual_df <- nrow(design) - qr(design)$rank
+if (residual_df == 0) {
+  message(sprintf(
+    "WARNING: saturated model (%d samples, %d design parameters) — no residual degrees of freedom.",
+    ncol(expr_mat), qr(design)$rank
+  ))
+  message("Returning fold-change-only results (pvalue/padj/stat will be NA). Each condition likely has n=1.")
+
+  comp_cols <- which(conditions == comparison_level)
+  ref_cols  <- which(conditions == reference_level)
+
+  logfc    <- rowMeans(expr_mat[, comp_cols, drop = FALSE]) -
+              rowMeans(expr_mat[, ref_cols,  drop = FALSE])
+  ave_expr <- rowMeans(expr_mat[, c(comp_cols, ref_cols), drop = FALSE])
+
+  result <- data.frame(
+    gene           = rownames(expr_mat),
+    symbol         = rownames(expr_mat),
+    baseMean       = ave_expr,
+    log2FoldChange = logfc,
+    lfcSE          = NA_real_,
+    stat           = NA_real_,
+    pvalue         = NA_real_,
+    padj           = NA_real_,
+    stringsAsFactors = FALSE
+  )
+  write_csv(result, output_csv_path)
+  message(sprintf("Done (fold-change only, n=1 fallback). %d genes written to %s",
+                  nrow(result), output_csv_path))
+  quit(save = "no", status = 0)
+}
+
 # ── Fit limma model ───────────────────────────────────────────────────────────
 fit  <- lmFit(expr_mat, design)
 fit2 <- contrasts.fit(fit, cont_mat)

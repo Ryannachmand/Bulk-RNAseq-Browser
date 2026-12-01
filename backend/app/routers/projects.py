@@ -1077,8 +1077,11 @@ def run_project_limma(project_id: str, body: RunLimmaBody):
     de_id = str(uuid.uuid4())
     save_dataset(de_id, de_df)
 
+    is_n1 = de_df["padj"].isna().all() if "padj" in de_df.columns else False
     project["de_dataset_id"] = de_id
-    project["de_provenance"] = "limma (FPKM-only)"
+    project["de_provenance"] = (
+        "limma (FPKM-only, n=1 — fold-change only)" if is_n1 else "limma (FPKM-only)"
+    )
     save_project(project_id, project)
 
     return {"de_dataset_id": de_id, "capabilities": _capabilities(project)}
