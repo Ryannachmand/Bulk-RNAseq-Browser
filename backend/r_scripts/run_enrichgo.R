@@ -46,13 +46,16 @@ sym_col <- if ("symbol" %in% names(de)) "symbol" else if ("gene" %in% names(de))
 message(sprintf("Using '%s' column for gene identifiers (%d total genes)", sym_col, nrow(de)))
 
 # ── Filter significant genes ──────────────────────────────────────────────────
-sig <- de[!is.na(de$padj) & !is.na(de$log2FoldChange) &
-          de$padj < padj_cutoff & abs(de$log2FoldChange) > lfc_cutoff, ]
+is_n1 <- all(is.na(de$padj))
 
-n_up   <- sum(sig$log2FoldChange > 0, na.rm = TRUE)
-n_down <- sum(sig$log2FoldChange < 0, na.rm = TRUE)
-message(sprintf("Significant genes: %d up, %d down (padj < %.3f, |LFC| > %.2f)",
-                n_up, n_down, padj_cutoff, lfc_cutoff))
+if (!is_n1) {
+  sig <- de[!is.na(de$padj) & !is.na(de$log2FoldChange) &
+            de$padj < padj_cutoff & abs(de$log2FoldChange) > lfc_cutoff, ]
+  n_up   <- sum(sig$log2FoldChange > 0, na.rm = TRUE)
+  n_down <- sum(sig$log2FoldChange < 0, na.rm = TRUE)
+  message(sprintf("Significant genes: %d up, %d down (padj < %.3f, |LFC| > %.2f)",
+                  n_up, n_down, padj_cutoff, lfc_cutoff))
+}
 
 # ── Map symbols to ENTREZID ───────────────────────────────────────────────────
 map_to_entrez <- function(symbols, db) {
@@ -63,9 +66,27 @@ map_to_entrez <- function(symbols, db) {
   as.character(ids[!is.na(ids)])
 }
 
-up_entrez      <- map_to_entrez(sig[[sym_col]][sig$log2FoldChange > 0],   org_db)
-down_entrez    <- map_to_entrez(sig[[sym_col]][sig$log2FoldChange < 0],   org_db)
-universe_entrez <- map_to_entrez(de[[sym_col]], org_db)
+if (is_n1) {
+  # n=1 fallback: no p-values available — select top genes by |LFC| per direction.
+  # Cap at 500 per direction to keep enrichment specific.
+  message(sprintf(
+    "n=1 fallback: all padj are NA — selecting genes by |LFC| >= %.2f (no p-value threshold)",
+    lfc_cutoff
+  ))
+  all_lfc  <- de[!is.na(de$log2FoldChange), ]
+  sig_up   <- all_lfc[all_lfc$log2FoldChange >  lfc_cutoff, ]
+  sig_down <- all_lfc[all_lfc$log2FoldChange < -lfc_cutoff, ]
+  sig_up   <- sig_up[order(-sig_up$log2FoldChange),   ][seq_len(min(nrow(sig_up),   500L)), ]
+  sig_down <- sig_down[order(sig_down$log2FoldChange), ][seq_len(min(nrow(sig_down), 500L)), ]
+  message(sprintf("Selected: %d up, %d down genes for enrichGO", nrow(sig_up), nrow(sig_down)))
+  up_entrez       <- map_to_entrez(sig_up[[sym_col]],   org_db)
+  down_entrez     <- map_to_entrez(sig_down[[sym_col]], org_db)
+  universe_entrez <- map_to_entrez(de[[sym_col]],       org_db)
+} else {
+  up_entrez       <- map_to_entrez(sig[[sym_col]][sig$log2FoldChange > 0], org_db)
+  down_entrez     <- map_to_entrez(sig[[sym_col]][sig$log2FoldChange < 0], org_db)
+  universe_entrez <- map_to_entrez(de[[sym_col]], org_db)
+}
 
 message(sprintf("ENTREZID mapping: %d up, %d down, %d universe",
                 length(up_entrez), length(down_entrez), length(universe_entrez)))
