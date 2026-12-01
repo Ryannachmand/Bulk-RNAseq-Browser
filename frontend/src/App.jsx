@@ -219,6 +219,7 @@ export default function App() {
         new Date().toLocaleString()
       )
       await refreshProject()
+      loadDeRows()
     } catch (e) {
       setDeRunError(e.message)
     } finally {
